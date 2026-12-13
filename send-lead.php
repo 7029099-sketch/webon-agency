@@ -174,7 +174,7 @@ if ($method === 'GET') {
 }
 
 $data = webon_input();
-if (webon_first($data, array('website')) !== '') webon_json(array('ok'=>true,'spam'=>true));
+if (webon_first($data, array('website')) !== '') webon_json(array('ok'=>false,'spam'=>true,'error'=>'Spam rejected'), 422);
 
 $eventType = strtolower(webon_first($data, array('event_type','eventType'), 'lead'));
 if (!in_array($eventType, array('lead','contact_click'), true)) $eventType = 'lead';
@@ -216,6 +216,15 @@ $lang = webon_first($data, array('lang'));
 $clientTime = webon_first($data, array('client_time'));
 
 if ($eventType === 'lead' && ($name === '' || $phone === '')) webon_json(array('ok'=>false,'error'=>'Name and online contact are required'), 422);
+
+// Reject high-confidence promotional spam before storage or notifications.
+if ($eventType === 'lead') {
+    $submittedText = $name . ' ' . $phone . ' ' . $comment;
+    if (preg_match('~(?:https?://|www\\.)~i', $submittedText) &&
+        preg_match('~(?:1xbet|free[\\s_-]*spins|casino[\\s_-]*bonus|betting[\\s_-]*promo)~i', $submittedText)) {
+        webon_json(array('ok'=>false,'error'=>'Spam rejected'), 422);
+    }
+}
 
 $source = $utmSource; $medium = $utmMedium;
 if ($source === '' && ($gclid !== '' || $gbraid !== '' || $wbraid !== '')) { $source='google'; if ($medium==='') $medium='cpc'; }
